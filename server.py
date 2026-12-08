@@ -34,7 +34,7 @@ from urllib.parse import urlparse, parse_qs, quote, unquote
 # Конфигурация
 # ----------------------------------------------------------------------------
 PORT = int(os.environ.get('PORT', '3000'))
-HOST = os.environ.get('HOST', '127.0.0.1')
+HOST = os.environ.get('HOST', '0.0.0.0')
 BASE_URL = os.environ.get('BASE_URL', '').rstrip('/')   # публичный адрес (для туннеля)
 MAX_UPLOAD = int(os.environ.get('MAX_UPLOAD_MB', '30')) * 1024 * 1024
 FILE_TTL_HOURS = float(os.environ.get('FILE_TTL_HOURS', '24'))

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: wap-drop
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: MAX_UPLOAD_MB
+        value: "30"
+      - key: FILE_TTL_HOURS
+        value: "24"

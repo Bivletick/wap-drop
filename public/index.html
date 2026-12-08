@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAP Drop — файлы на старый телефон через Opera Mini</title>
+<style>
+  :root {
+    --bg: #0f1420; --card: #171e2e; --card2: #1c2438; --line: #2a3450;
+    --text: #e8ecf6; --muted: #93a0bd; --accent: #4f8cff; --ok: #3ecf8e; --warn: #ffb020;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  header h1 { margin: 8px 0 4px; font-size: 30px; letter-spacing: .3px; }
+  header p  { margin: 0 0 20px; color: var(--muted); }
+  .badge { display:inline-block; background: var(--card2); border: 1px solid var(--line);
+           color: var(--muted); border-radius: 999px; padding: 2px 12px; font-size: 13px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px; margin: 16px 0;
+  }
+  .drop {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 44px 20px;
+    text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--accent); background: #1a2340; }
+  .drop b { font-size: 18px; }
+  .drop .hint { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  input[type=file] { display: none; }
+  .bar { height: 10px; background: var(--card2); border-radius: 6px; overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #7ab0ff); transition: width .15s; }
+  .progress-note { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .hidden { display: none; }
+  .result-grid { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .result-main { flex: 1 1 320px; min-width: 260px; }
+  .qr-box { flex: 0 0 auto; text-align: center; }
+  .qr-box img { display: block; border-radius: 10px; background: #fff; padding: 6px; }
+  .qr-box .cap { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .biglink {
+    font: 600 20px/1.4 ui-monospace, Consolas, monospace; word-break: break-all;
+    background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; margin: 8px 0;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button, .btn {
+    background: var(--accent); color: #fff; border: 0; border-radius: 10px;
+    padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.ghost, .btn.ghost { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+  a { color: var(--accent); }
+  .fname { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .warn { color: var(--warn); }
+  .ok-badge { color: var(--ok); font-weight: 600; }
+  ol.steps { padding-left: 22px; }
+  ol.steps li { margin: 7px 0; }
+  .links-list { margin: 6px 0 0; padding-left: 20px; }
+  .links-list li { margin: 4px 0; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+  .banner {
+    background: #3a2410; border: 1px solid #6b4a12; color: #ffd58a;
+    border-radius: 10px; padding: 10px 14px; margin: 12px 0; font-size: 14px;
+  }
+  h2 { font-size: 20px; margin: 26px 0 8px; }
+  .muted { color: var(--muted); }
+  code { background: var(--card2); border-radius: 6px; padding: 1px 6px; font-size: .92em; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">для телефонов с Opera Mini (J2ME, GPRS)</span>
+    <h1>WAP Drop</h1>
+    <p>Загрузите файл с компьютера — откройте короткую ссылку в Opera Mini на старом телефоне (Nokia 2220s и подобные) и сохраните файл.</p>
+  </header>
+
+  <div id="localBanner" class="banner hidden">
+    Сейчас страница открыта по локальному адресу — телефон его не увидит.
+    Ссылки ниже будут работать только из туннеля или с хостинга (см. README).
+  </div>
+
+  <div class="card">
+    <div id="drop" class="drop">
+      <b>Перетащите файл сюда</b> или нажмите, чтобы выбрать
+      <div class="hint">.jar (Java-игры), .mp3 (музыка) · до 30 МБ · хранится 24 часа</div>
+      <input id="file" type="file">
+    </div>
+    <div id="progress" class="hidden">
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="progress-note" id="progressNote">Загрузка…</div>
+    </div>
+  </div>
+
+  <div id="result" class="card hidden">
+    <div class="result-grid">
+      <div class="result-main">
+        <div id="rName" class="fname"></div>
+        <div id="rMeta" class="meta"></div>
+        <div class="biglink" id="rLink"></div>
+        <div class="row">
+          <button id="copyBtn" type="button">Скопировать ссылку</button>
+          <a id="rOpen" class="btn ghost" href="#" target="_blank" rel="noopener">Открыть страницу файла</a>
+        </div>
+        <div id="rExtra" class="row"></div>
+        <div id="rWarn" class="banner hidden"></div>
+      </div>
+      <div class="qr-box">
+        <img id="rQr" width="150" height="150" alt="QR-код">
+        <div class="cap">QR для других телефонов.<br>Nokia 2220s: адрес вводят вручную.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Как передать файл на телефон</h2>
+  <div class="card">
+    <ol class="steps">
+      <li>Загрузите файл на этой странице.</li>
+      <li>На телефоне откройте <b>Opera Mini</b> → «Ввод адреса».</li>
+      <li>Наберите короткий адрес (например, <code>сайт/f/k7m2xq</code>) и откройте его.</li>
+      <li>Для игры <b>.jar</b> жмите <b>«Установить (JAD)»</b> — телефон сам скачает игру напрямую, без прокси Opera, и проверит целостность. Для музыки жмите «Скачать» и сохраняйте файл.</li>
+    </ol>
+  </div>
+
+  <h2>Почему файлы не ломаются</h2>
+  <div class="card">
+    <table>
+      <tr><th>Метод</th><th>Как работает</th></tr>
+      <tr>
+        <td><b>JAD-установка</b> (.jar)</td>
+        <td>Opera Mini передаёт скачивание <code>.jad</code> установщику телефона, а тот качает
+        <code>.jar</code> <b>напрямую с нашего сервера своим HTTP-стеком — мимо прокси Opera</b>.
+        В JAD зашит SHA-1, телефон проверяет целостность. Самый надёжный путь.</td>
+      </tr>
+      <tr>
+        <td><b>Прямое скачивание</b></td>
+        <td>Файл отдаётся как <code>application/octet-stream</code> + <code>Content-Disposition: attachment</code>
+        с точным <code>Content-Length</code>, без сжатия и редиректов — Opera Mini показывает
+        диалог «Сохранить файл» вместо «открыть как текст».</td>
+      </tr>
+      <tr>
+        <td class="muted">Лимиты</td>
+        <td class="muted">Opera Mini надёжно качает файлы до ~1,5–2 МБ; память телефона —
+        ещё один потолок. Большие файлы: предупреждение на странице скачивания.</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="card hidden" id="historyCard">
+    <h2 style="margin-top:0">Загруженные файлы</h2>
+    <div id="historyList"></div>
+  </div>
+
+  <footer>
+    Файлы удаляются через 24 часа. Сервис не предназначен для приватных данных — ссылки псевдослучайные.
+    WAP Drop · Python stdlib · 2025
+  </footer>
+</div>
+
+<script>
+(function () {
+  var drop = document.getElementById('drop'),
+      fileInput = document.getElementById('file'),
+      progress = document.getElementById('progress'),
+      barFill = document.getElementById('barFill'),
+      progressNote = document.getElementById('progressNote'),
+      result = document.getElementById('result');
+
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+    document.getElementById('localBanner').classList.remove('hidden');
+  }
+
+  drop.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () { if (fileInput.files[0]) upload(fileInput.files[0]); });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) {
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) upload(f);
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var t = document.getElementById('rLink').textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+      .then(function () { flash('Скопировано'); })
+      .catch(function () {
+        var ta = document.createElement('textarea');
+        ta.value = t; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); flash('Скопировано'); } catch (e) { flash(t); }
+        document.body.removeChild(ta);
+      });
+  });
+
+  function flash(msg) {
+    var b = document.getElementById('copyBtn'), old = b.textContent;
+    b.textContent = msg;
+    setTimeout(function () { b.textContent = old; }, 1400);
+  }
+
+  function upload(file) {
+    if (file.size > 30 * 1024 * 1024) { alert('Файл больше 30 МБ — уменьшите файл.'); return; }
+    progress.classList.remove('hidden');
+    result.classList.add('hidden');
+    barFill.style.width = '0%';
+    progressNote.textContent = 'Загрузка: ' + file.name + ' (' + fmt(file.size) + ')';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload?name=' + encodeURIComponent(file.name));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = function (e) {
+      if (e.lengthComputable) {
+        var pct = Math.round(e.loaded / e.total * 100);
+        barFill.style.width = pct + '%';
+        progressNote.textContent = 'Загрузка: ' + pct + '%';
+      }
+    };
+    xhr.onload = function () {
+      progress.classList.add('hidden');
+      if (xhr.status !== 200) {
+        alert('Ошибка загрузки (' + xhr.status + '): ' + xhr.responseText.slice(0, 200));
+        return;
+      }
+      try { show(JSON.parse(xhr.responseText)); }
+      catch (e) { alert('Некорректный ответ сервера'); }
+    };
+    xhr.onerror = function () {
+      progress.classList.add('hidden');
+      alert('Сеть недоступна');
+    };
+    xhr.send(file);
+  }
+
+  function show(d) {
+    result.classList.remove('hidden');
+    document.getElementById('rName').textContent = d.name;
+    var kinds = { jar: 'Java-приложение', mp3: 'MP3-музыка', bin: 'Файл' };
+    document.getElementById('rMeta').textContent =
+      fmt(d.size) + ' · ' + (kinds[d.type] || 'Файл') + ' · код: ' + d.code +
+      (d.hasJad ? ' · JAD доступен' : '');
+    document.getElementById('rLink').textContent = d.page;
+    document.getElementById('rOpen').href = d.page;
+    document.getElementById('rQr').src =
+      'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(d.page);
+
+    var extra = document.getElementById('rExtra');
+    extra.innerHTML = '';
+    addExtra(extra, 'Прямая ссылка (octet-stream): ', d.direct);
+    if (d.hasJad) {
+      addExtra(extra, 'JAD-установка (рекомендуется для .jar): ', d.jad);
+      var ok = document.createElement('span');
+      ok.className = 'ok-badge';
+      ok.textContent = '✓ Скачивание мимо прокси Opera + проверка SHA-1';
+      extra.appendChild(ok);
+    } else if (d.type === 'jar') {
+      var n = document.createElement('span');
+      n.className = 'meta';
+      n.textContent = 'Внутри .jar нет MIDlet-манифеста — JAD недоступен, качайте напрямую.';
+      extra.appendChild(n);
+    }
+
+    var warn = document.getElementById('rWarn');
+    warn.classList.add('hidden');
+    if (d.size > 1536 * 1024) {
+      warn.textContent = 'Файл больше 1,5 МБ: Opera Mini на слабых телефонах может не скачать его. ' +
+        'Рекомендуются файлы до 1,5 МБ (жёсткий практический потолок ~4–5 МБ: память телефона).';
+      warn.classList.remove('hidden');
+    }
+    saveHistory(d);
+  }
+
+  function addExtra(box, label, url) {
+    var s = document.createElement('div');
+    s.style.cssText = 'width:100%;font-size:14px;color:var(--muted)';
+    s.innerHTML = label + '<a href="' + url + '">' + url.replace(/^https?:\/\//, '') + '</a>';
+    box.appendChild(s);
+  }
+
+  function fmt(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' МБ';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' КБ';
+    return n + ' Б';
+  }
+
+  function saveHistory(d) {
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('wapdrop') || '[]'); } catch (e) {}
+    list.unshift({ code: d.code, name: d.ascii, size: d.size, page: d.page,
+                   exp: Date.now() + (d.expiresInHours || 24) * 3600e3 });
+    list = list.filter(function (x) { return x.exp > Date.now(); }).slice(0, 8);
+    localStorage.setItem('wapdrop', JSON.stringify(list));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('wapdrop') || '[]'); } catch (e) {}
+    list = list.filter(function (x) { return x.exp > Date.now(); });
+    if (!list.length) return;
+    document.getElementById('historyCard').classList.remove('hidden');
+    var box = document.getElementById('historyList');
+    box.innerHTML = '<table><tr><th>Файл</th><th>Ссылка</th><th>Осталось</th></tr>' +
+      list.map(function (x) {
+        var h = Math.max(0, Math.round((x.exp - Date.now()) / 3600e3));
+        return '<tr><td>' + x.name + ' <span class="meta">(' + fmt(x.size) + ')</span></td>' +
+               '<td><a href="' + x.page + '">' + x.page + '</a></td><td class="meta">~' + h + ' ч</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  renderHistory();
+})();
+</script>
+</body>
+</html>
